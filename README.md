@@ -36,7 +36,7 @@ docs/adr/      registros de decisão de arquitetura
 
 Dependências permitidas: `reserva` → `estudante` e `vaga` → `estudante` (para validar o estudante). `estudante` não depende de nenhum outro módulo. O front só conversa com o back pela API (`/api`) e nunca exibe telefone (ADR-003, C02).
 
-O prazo da reserva de vaga (RN05) muda sem alterar código: variável `RESERVA_PRAZO_HORAS` no `.env` (padrão: 48 horas). A regra fica atrás da interface `PoliticaExpiracaoReserva` (padrão Strategy).
+O prazo da reserva de vaga (RN05) depende da categoria do estudante (M07): quem ainda não tem lugar para morar recebe `RESERVA_PRAZO_HORAS_SEM_LUGAR` (padrão: 72 horas) e quem já tem recebe `RESERVA_PRAZO_HORAS_COM_LUGAR` (padrão: 24 horas), no `.env`, sem alterar código. A regra fica atrás da interface `PoliticaExpiracaoReserva` (padrão Strategy), implementada por `PrazoPorCategoriaEstudante`.
 
 ## Como executar
 
