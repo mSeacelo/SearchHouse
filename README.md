@@ -1,101 +1,81 @@
-﻿# SearchHouse
+# LEIAME — SearchHouse
 
-Sistema para conectar calouros e repúblicas de João Monlevade (projeto de curso CSI410 — Engenharia de Software II, UFOP/ICEA, 2026/2). Cliente principal: república Kalango. **Todos os dados são fictícios.**
+**SISTEMA:** SearchHouse (RepúbliK): conecta calouros e repúblicas de João Monlevade
+**CLIENTE:** Gabriel Neres, república Kalango
+**EQUIPE:** Marcelo Henrique dos Santos (Arthur Silva Santos participou até a Etapa 3 e trancou a disciplina)
+**DISCIPLINA:** CSI410 — Engenharia de Software II — 2026/2 — UFOP/ICEA
 
-## Stack
+Todos os dados do sistema são fictícios (RN07).
 
+## Acesso e instalação
 
-| Parte     | Tecnologia                                  |
-| --------- | ------------------------------------------- |
-| Front-end | TypeScript, React, Vite (servido por nginx) |
-| Back-end  | Java 21, Spring Boot 3.3 (Web + JPA)        |
-| Banco     | PostgreSQL 16                               |
-| Infra     | Docker Compose                              |
-| CI        | GitHub Actions                              |
+- Repositório: https://github.com/mSeacelo/SearchHouse
+- Release: v1.0 — https://github.com/mSeacelo/SearchHouse/releases/tag/v1.0
+- Execução local (comando único): `docker compose up --build`
 
-## Estrutura de pastas (visão de módulos)
+**Requisitos:** Docker com Docker Compose v2 (Docker Desktop no Windows/macOS) e Git. Portas livres: 3000 (interface), 8080 (API) e 5432 (banco). Cerca de 2 GB de disco para as imagens.
 
-```
-backend/src/main/java/searchhouse/
-  estudante/   módulo Estudante  → entidade, repositório, endpoints de cadastro e listagem
-  reserva/     módulo Reserva    → entidade, regras de reservar/cancelar (service), endpoints
-  vaga/        módulo Vaga       → república e vagas (H01), reserva de vaga com prazo (H07, RN04, RN05)
-  erro/        módulo Erro       → padroniza erros da API em JSON {"message": "..."}
-backend/src/test/java/...          testes espelhando os pacotes acima
-frontend/src/
-  pages/       telas: Painel, Repúblicas, Cadastrar república (H01), República e vagas (H07),
-               Visitas (H04), Estudantes
-  components/  peças reutilizáveis (layout, campos, estados de carregando/erro/vazio)
-  services/    api.ts é o único ponto de acesso à API; http.ts trata tempo limite e erros
-  types/       contratos de dados em TypeScript
-  hooks/, lib/ carregamento de dados, tema claro/escuro, formatação e validação
-db/            scripts SQL de criação e carga inicial (dados fictícios)
-docs/adr/      registros de decisão de arquitetura
-.github/       pipeline de CI e modelo de pull request
-```
+**Passo a passo**
 
-Dependências permitidas: `reserva` → `estudante` e `vaga` → `estudante` (para validar o estudante). `estudante` não depende de nenhum outro módulo. O front só conversa com o back pela API (`/api`) e nunca exibe telefone (ADR-003, C02).
+1. `git clone https://github.com/mSeacelo/SearchHouse.git`
+2. `cd SearchHouse`
+3. `cp .env.example .env` (Windows PowerShell: `Copy-Item .env.example .env`)
+4. `docker compose up --build` e aguarde o back-end mostrar `Started SearchHouseApplication`.
+5. Abra http://localhost:3000.
 
-O prazo da reserva de vaga (RN05) muda sem alterar código: variável `RESERVA_PRAZO_HORAS` no `.env` (padrão: 48 horas). A regra fica atrás da interface `PoliticaExpiracaoReserva` (padrão Strategy).
+O banco é criado e carregado com dados fictícios (`db/*.sql`) só na **primeira** subida do volume. Para recomeçar do zero: `docker compose down -v` e depois `docker compose up --build`.
 
-## Como executar
+**Problema conhecido no Linux:** se o build falhar ao baixar imagens por causa de credenciais do Docker, deixe `~/.docker/config.json` só com `{"auths": {}}` e rode de novo.
 
-Pré-requisito: Docker Desktop.
+**Configuração (arquivo `.env`)**
 
-```bash
-git clone url-do-repositorio
-cd SearchHouse
-cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
-docker compose up --build
+| Variável | Padrão | Para quê |
+| --- | --- | --- |
+| `DB_PASSWORD` | `postgres` | senha do banco local |
+| `RESERVA_PRAZO_HORAS_SEM_LUGAR` | `72` | prazo da reserva de vaga (RN05) para estudante sem lugar para morar (M07) |
+| `RESERVA_PRAZO_HORAS_COM_LUGAR` | `24` | prazo da reserva de vaga (RN05) para estudante que já tem lugar para morar (M07) |
 
-### Em linux, antes de buildar a imagem com o comando docker build -f backend/Dockerfile -t searchhouse . && docker compose up --build
-rode nano ~/.docker/config.json, edite para que fique apenas
- {
-  "auths": {}
-}
-Para salvar, use ctrl + o, enter, ctrl+x
-```
+Mudar esses valores não exige alterar código (cenário C01).
 
-- Front-end: http://localhost:3000
-- API: http://localhost:8080/api/reservas
-- Na primeira subida do volume, o Postgres carrega `db/estudantes.sql` e `db/reservas_visita.sql`. Para recarregar do zero: `docker compose down -v`.
+## Como executar os testes
 
-## Fluxo mínimo ponta a ponta
+- Comando: `cd backend && mvn verify` (não precisa de banco nem de Docker; requer Java 21 e Maven)
+- Cobertura: depois do comando, abra `backend/target/site/jacoco/index.html`
+- Front-end: `cd frontend && npm ci && npm run build`
+- Pipeline: https://github.com/mSeacelo/SearchHouse/actions (o resumo da cobertura aparece em cada execução)
 
-Tela **Reservar visita** → `PUT /api/reservas/{id}/reservar` → `ReservaService` (regra de estado e trava do horário) → tabela `reservas_visita` no PostgreSQL. Reservar um horário já ocupado retorna 409 e a mensagem aparece na tela.
+## Como testar o sistema
 
-## Endpoints
+**Histórias implementadas**
 
+- H01: cadastrar república e vagas
+- H04: reservar horário de visita
+- H07: reservar vaga com prazo de expiração
 
-| Método | Rota                          | Descrição                          |
-| ------- | ----------------------------- | ------------------------------------ |
-| GET     | `/api/estudantes`             | lista estudantes                     |
-| POST    | `/api/estudantes`             | cadastra estudante                   |
-| GET     | `/api/reservas`               | lista horários de visita            |
-| PUT     | `/api/reservas/{id}/reservar` | reserva (corpo:`{"estudanteId": 1}`) |
-| PUT     | `/api/reservas/{id}/cancelar` | libera o horário                    |
-| GET     | `/api/republicas`             | lista repúblicas com contagem de vagas (filtros: `somenteComVagas`, `valorMaximo`) |
-| POST    | `/api/republicas`             | cadastra república e cria N vagas disponíveis (H01) |
-| GET     | `/api/republicas/{id}`        | república com as vagas               |
-| PUT     | `/api/vagas/{id}/reservar`    | reserva a vaga com prazo (corpo:`{"estudanteId": 1}`) (H07) |
-| PUT     | `/api/vagas/{id}/liberar`     | cancela a reserva da vaga            |
+**Mudança implementada:** M07: o prazo da reserva de vaga passa a depender da categoria do estudante. Quem não tem lugar para morar recebe 72 h, e quem já tem recebe 24 h (valores configuráveis no `.env`).
 
-## Testes
+**Roteiro sugerido para o avaliador**
 
-```bash
-cd backend && mvn verify      # testes de serviço e de controller (não precisam de banco)
-cd frontend && npm ci && npm run build
-```
+1. **H01:** no menu "Repúblicas", clique em "Cadastrar república", preencha nome, descrição, valor mensal e número de vagas (de 1 a 30) e salve. A república aparece na lista com todas as vagas disponíveis. Tente salvar com 0 vagas ou valor 0 para ver a validação.
+2. **H04:** abra "Visitas", escolha um horário livre e um estudante e reserve. Tente reservar o mesmo horário de novo: o sistema recusa (horário já reservado).
+3. **H07:** abra uma república com vaga disponível (por exemplo, República Kalango), reserve uma vaga para um estudante e confira a data de expiração. Tente reservar a mesma vaga para outro estudante: o sistema recusa. Use "Cancelar reserva" para liberar a vaga.
+4. **Mudança (M07):** reserve uma vaga para **Mariana Costa Oliveira** (sem lugar para morar): a expiração fica em agora + 72 h. Cancele a reserva e reserve a mesma vaga para **Lucas Andrade Silva** (já tem lugar para morar): a expiração fica em agora + 24 h.
 
-## Contribuindo
+**Dados fictícios disponíveis**
 
-1. Crie uma branch a partir da `main`: `feat/...`, `fix/...`, `chore/...`.
-2. Commits no padrão Conventional Commits: `feat(reserva): ...`, `fix(db): ...`, `build(docker): ...`, `test(reserva): ...`, `docs: ...`.
-3. Abra um pull request para a `main` usando o modelo do repositório.
-4. O PR só entra com **CI verde** e **aprovação de outro integrante**. Ninguém faz push direto na `main`(REP NÃO ADAPTADO, AINDA SERÁ IMPLEMENTADO CI/CD).
+- Estudantes: 8 cadastrados. Sem lugar para morar (72 h): Mariana Costa Oliveira, Gabriel Ferreira Santos, Rafael Martins Pereira, Pedro Henrique Rocha. Com lugar para morar (24 h): Lucas Andrade Silva, Beatriz Almeida Souza, Camila Rodrigues Lima, Juliana Carvalho Mendes
+- Repúblicas: Kalango (2 vagas livres), Toca do Lobo (1 vaga livre), Ninho (sem vagas)
+- Horários de visita: 7 horários na República Kalango, 4 livres
 
-## Declaração de IA
+## Limitações conhecidas
 
-- Declaração de IA
-- O projeto foi elaborado com auxílio do Claude para ajudar a implementar o frontend.
-- Incremento 1: o Claude (Anthropic) escreveu o código do front-end refeito (React + TypeScript + Tailwind) e do módulo `vaga` no back-end (H01 e H07), seguindo as decisões já registradas na Etapa 2. A escolha dos casos de teste não foi feita com IA.
+- O telefone dos estudantes ainda aparece em `GET /api/estudantes`; o módulo contato (ADR-003, C02) não foi implementado (M05, adiada).
+- H05 (deferir ou recusar visita) saiu do escopo a pedido do cliente: a confirmação é feita por telefone (M03).
+- Não há login: qualquer usuário vê e altera os dados.
+- A tarefa que libera reservas vencidas supõe uma única instância do back-end (ADR-004).
+- Reservas feitas antes da M07 mantêm o prazo antigo (48 h): não há migração dos dados.
+- Os prazos de 72 h e 24 h são hipótese do grupo e ainda precisam ser confirmados pelo cliente.
+
+## Contato
+
+Marcelo Henrique dos Santos — marcelo.hs@aluno.ufop.edu.br
