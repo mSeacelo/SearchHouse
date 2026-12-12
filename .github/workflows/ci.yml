@@ -21,8 +21,45 @@ jobs:
           java-version: "21"
           cache: maven
           cache-dependency-path: backend/pom.xml
-      - name: Build e testes
+      - name: Build, testes e cobertura (JaCoCo)
         run: mvn -B verify
+
+      - name: Resumo da cobertura no pipeline
+        if: always()
+        run: |
+          CSV=target/site/jacoco/jacoco.csv
+          if [ ! -f "$CSV" ]; then echo "Relatório de cobertura não gerado" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          {
+            echo "## Cobertura (JaCoCo)"
+            echo ""
+            echo "| Pacote | Comandos (instruções) | Ramos (branches) |"
+            echo "| --- | --- | --- |"
+            awk -F, 'NR>1 {
+                im[$2]+=$4; ic[$2]+=$5; bm[$2]+=$6; bc[$2]+=$7
+                tim+=$4; tic+=$5; tbm+=$6; tbc+=$7
+              }
+              function pct(c, m) { return (c+m) == 0 ? "—" : sprintf("%.1f%%", 100*c/(c+m)) }
+              END {
+                for (p in im) printf "| %s | %s | %s |\n", p, pct(ic[p], im[p]), pct(bc[p], bm[p])
+                printf "| **Total** | **%s** | **%s** |\n", pct(tic, tim), pct(tbc, tbm)
+              }' "$CSV"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publicar relatório de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-jacoco
+          path: backend/target/site/jacoco/
+          if-no-files-found: warn
+
+      - name: Publicar relatórios dos testes
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios-testes
+          path: backend/target/surefire-reports/
+          if-no-files-found: warn
 
   frontend:
     name: Frontend (build)
