@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import searchhouse.estudante.Estudante;
 import searchhouse.estudante.EstudanteRepository;
 
 /** Módulo vaga: cadastro de república e vagas (H01) e reserva de vaga com prazo (H07). */
@@ -107,10 +108,9 @@ public class VagaService {
                     : "Esta vaga já está reservada";
             throw new ResponseStatusException(HttpStatus.CONFLICT, motivo);
         }
-        if (!estudantes.existsById(estudanteId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Estudante não encontrado");
-        }
-        v.reservarPara(estudanteId, agora, politica.expiraEm(agora));
+        Estudante estudante = estudantes.findById(estudanteId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Estudante não encontrado"));
+        v.reservarPara(estudanteId, agora, politica.expiraEm(agora, estudante));
         return v;
     }
 

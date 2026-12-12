@@ -30,8 +30,9 @@ services:
       SPRING_DATASOURCE_USERNAME: postgres
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-postgres}
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
-      # RN05: prazo da reserva de vaga, em horas (definido pelo cliente)
-      SEARCHHOUSE_RESERVA_PRAZO_HORAS: ${RESERVA_PRAZO_HORAS:-48}
+      # RN05 / M07: prazo da reserva de vaga, em horas, por categoria do estudante
+      SEARCHHOUSE_RESERVA_PRAZO_HORAS_SEM_LUGAR: ${RESERVA_PRAZO_HORAS_SEM_LUGAR:-72}
+      SEARCHHOUSE_RESERVA_PRAZO_HORAS_COM_LUGAR: ${RESERVA_PRAZO_HORAS_COM_LUGAR:-24}
     depends_on:
       db:
         condition: service_healthy
