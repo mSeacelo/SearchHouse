@@ -17,16 +17,19 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.server.ResponseStatusException;
+import searchhouse.estudante.Estudante;
 import searchhouse.estudante.EstudanteRepository;
 
 /**
  * Módulo vaga: RN02 (estados da vaga), RN04 (vaga reservada não aceita nova reserva)
  * e RN05 (expiração da reserva). Repositórios são dublês; o relógio é fixo.
+ * M07: o prazo passa a depender da categoria do estudante (PrazoPorCategoriaEstudante).
  */
 @ExtendWith(MockitoExtension.class)
 class VagaServiceTest {
@@ -41,12 +44,21 @@ class VagaServiceTest {
     @Mock VagaRepository vagas;
     @Mock EstudanteRepository estudantes;
 
+    private static final Clock RELOGIO_FIXO = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
+
     private VagaService service;
 
     @BeforeEach
     void preparar() {
-        Clock relogioFixo = Clock.fixed(AGORA.toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-        service = new VagaService(republicas, vagas, estudantes, new PrazoFixoEmHoras(PRAZO_HORAS), relogioFixo);
+        service = servicoCom(new PrazoFixoEmHoras(PRAZO_HORAS));
+    }
+
+    private VagaService servicoCom(PoliticaExpiracaoReserva politica) {
+        return new VagaService(republicas, vagas, estudantes, politica, RELOGIO_FIXO);
+    }
+
+    private Estudante estudante(boolean temLugarMorar) {
+        return new Estudante("Mariana Costa Oliveira", "(31) 98456-7890", temLugarMorar);
     }
 
     /** Cria a vaga já no estado pedido (a entidade não expõe setter de estado). */
@@ -69,7 +81,7 @@ class VagaServiceTest {
     void vagaDisponivelOuEmVisitaAceitaReserva(EstadoVaga estado) {
         Vaga vaga = vagaNoEstado(estado);
         when(vagas.buscarParaAtualizar(VAGA_ID)).thenReturn(Optional.of(vaga));
-        when(estudantes.existsById(ESTUDANTE_ID)).thenReturn(true);
+        when(estudantes.findById(ESTUDANTE_ID)).thenReturn(Optional.of(estudante(false)));
 
         Vaga resultado = service.reservar(VAGA_ID, ESTUDANTE_ID);
 
@@ -149,5 +161,59 @@ class VagaServiceTest {
         assertEquals(1, liberadas);
         assertEquals(EstadoVaga.DISPONIVEL, vencida.getEstado());
         assertNull(vencida.getEstudanteId());
+    }
+
+    // ---------- M07: prazo por categoria do estudante ----------
+
+    @ParameterizedTest(name = "estudante com lugar para morar = {0} recebe {1} h")
+    @CsvSource({"false, 72", "true, 24"})
+    void prazoGravadoDependeDaCategoriaDoEstudante(boolean temLugarMorar, long horasEsperadas) {
+        VagaService porCategoria = servicoCom(new PrazoPorCategoriaEstudante(72, 24));
+        when(vagas.buscarParaAtualizar(VAGA_ID)).thenReturn(Optional.of(vagaNoEstado(EstadoVaga.DISPONIVEL)));
+        when(estudantes.findById(ESTUDANTE_ID)).thenReturn(Optional.of(estudante(temLugarMorar)));
+
+        Vaga resultado = porCategoria.reservar(VAGA_ID, ESTUDANTE_ID);
+
+        assertEquals(AGORA, resultado.getReservadaEm());
+        assertEquals(AGORA.plusHours(horasEsperadas), resultado.getReservadaAte());
+    }
+
+    @Test
+    void vagaComReservaVencidaAceitaNovaReserva() {
+        Vaga vaga = vagaNoEstado(EstadoVaga.DISPONIVEL);
+        vaga.reservarPara(OUTRO_ESTUDANTE_ID, AGORA.minusHours(PRAZO_HORAS), AGORA); // venceu exatamente agora
+        when(vagas.buscarParaAtualizar(VAGA_ID)).thenReturn(Optional.of(vaga));
+        when(estudantes.findById(ESTUDANTE_ID)).thenReturn(Optional.of(estudante(false)));
+
+        Vaga resultado = service.reservar(VAGA_ID, ESTUDANTE_ID);
+
+        assertEquals(EstadoVaga.RESERVADA, resultado.getEstado());
+        assertEquals(ESTUDANTE_ID, resultado.getEstudanteId());
+        assertEquals(AGORA.plusHours(PRAZO_HORAS), resultado.getReservadaAte());
+    }
+
+    @Test
+    void vagaInexistenteRetorna404() {
+        when(vagas.buscarParaAtualizar(VAGA_ID)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex =
+                assertThrows(ResponseStatusException.class, () -> service.reservar(VAGA_ID, ESTUDANTE_ID));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertEquals("Vaga não encontrada", ex.getReason());
+    }
+
+    @Test
+    void estudanteInexistenteRetorna404ENaoReservaAVaga() {
+        Vaga vaga = vagaNoEstado(EstadoVaga.DISPONIVEL);
+        when(vagas.buscarParaAtualizar(VAGA_ID)).thenReturn(Optional.of(vaga));
+        when(estudantes.findById(ESTUDANTE_ID)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex =
+                assertThrows(ResponseStatusException.class, () -> service.reservar(VAGA_ID, ESTUDANTE_ID));
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        assertEquals("Estudante não encontrado", ex.getReason());
+        assertEquals(EstadoVaga.DISPONIVEL, vaga.getEstado());
     }
 }

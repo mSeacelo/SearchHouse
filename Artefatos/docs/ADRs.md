@@ -80,3 +80,18 @@ ADR-001 a ADR-003 foram copiados do documento de arquitetura da Etapa 2, com o t
 | Mudar o prazo é só configuração; regra de prazo nova é uma classe; teste sem esperar o relógio real. | A consulta de repúblicas faz uma escrita (libera vencidas) dentro de uma operação de leitura; mais uma tarefa em segundo plano. | Rodar mais de uma instância do back-end, porque cada uma teria sua tarefa agendada. |
 
 **Como verificar:** teste de unidade com relógio fixo (reserva expira exatamente no limite e logo antes dele) e mudança de `RESERVA_PRAZO_HORAS` sem alterar código.
+
+### ADR-005 — Prazo da reserva por categoria do estudante (mudança da Etapa 4)
+
+| Campo | Conteúdo |
+| --- | --- |
+| Status | ( ) proposto (X) aceito ( ) substituído por ADR-____ |
+| Data / Responsável | 12/12/2026 / Marcelo Henrique dos Santos |
+| Cenários e regras | C01, RN04, RN05. Estende o ADR-004 (não o substitui). |
+| Contexto | O prazo da reserva deixou de ser único (48 h): quem ainda não tem lugar para morar (ex.: calouro de outra cidade) precisa de mais tempo para se organizar do que quem já tem. A interface `PoliticaExpiracaoReserva` só recebia o instante da reserva, então não dava para decidir o prazo pelo estudante. Os valores (72 h / 24 h) são hipótese do grupo, a confirmar com o cliente. |
+| Alternativas | (a) `if` por categoria dentro de `VagaService.reservar`. Vantagem: nenhuma classe nova. Desvantagem: a regra de prazo volta para o service e some o ganho do ADR-004.<br>(b) Manter a interface e criar uma política por categoria, escolhida no service (`if` no service que pega a política certa). Vantagem: a interface não muda. Desvantagem: a escolha da regra fica fora do Strategy.<br>(c) Ampliar a interface para receber o estudante e criar `PrazoPorCategoriaEstudante`, que escolhe entre dois prazos configurados. Vantagem: a regra inteira fica atrás do Strategy; o prazo de cada categoria é configuração. Desvantagem: o contrato da interface muda e a política passa a depender de `Estudante`. |
+| Decisão | Opção (c). `expiraEm(reservadaEm, estudante)`; `PrazoPorCategoriaEstudante` usa `temLugarMorar` do estudante; prazos em `SEARCHHOUSE_RESERVA_PRAZO_HORAS_SEM_LUGAR` e `SEARCHHOUSE_RESERVA_PRAZO_HORAS_COM_LUGAR` (no `.env`: `RESERVA_PRAZO_HORAS_SEM_LUGAR` e `RESERVA_PRAZO_HORAS_COM_LUGAR`). |
+
+| O que melhora | O que piora (trade-off) | O que fica mais difícil de mudar depois |
+| --- | --- | --- |
+| Nova regra de prazo continua sendo uma classe; o service só chama a política; teste de cada categoria sem relógio real. | O Strategy depende de `Estudante` (o módulo vaga já podia depender de estudante); `reservar` carrega o estudante em vez de só checar se existe. | Categoria baseada em dado que não seja do estudante (ex.: tipo de vaga) exigiria ampliar o contrato. |

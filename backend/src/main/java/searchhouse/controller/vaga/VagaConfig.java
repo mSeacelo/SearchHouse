@@ -22,12 +22,14 @@ public class VagaConfig {
     }
 
     /**
-     * Prazo da reserva (RN05), definido pelo cliente. Muda por configuração:
-     * variável de ambiente SEARCHHOUSE_RESERVA_PRAZO_HORAS (padrão: 48 horas).
+     * Prazo da reserva (RN05) por categoria do estudante (M07). Muda por configuração:
+     * SEARCHHOUSE_RESERVA_PRAZO_HORAS_SEM_LUGAR (padrão: 72 horas) e
+     * SEARCHHOUSE_RESERVA_PRAZO_HORAS_COM_LUGAR (padrão: 24 horas).
      */
     @Bean
     public PoliticaExpiracaoReserva politicaExpiracaoReserva(
-            @Value("${searchhouse.reserva.prazo-horas:48}") long prazoHoras) {
-        return new PrazoFixoEmHoras(prazoHoras);
+            @Value("${searchhouse.reserva.prazo-horas-sem-lugar:72}") long horasSemLugar,
+            @Value("${searchhouse.reserva.prazo-horas-com-lugar:24}") long horasComLugar) {
+        return new PrazoPorCategoriaEstudante(horasSemLugar, horasComLugar);
     }
 }

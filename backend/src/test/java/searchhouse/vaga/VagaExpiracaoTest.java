@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.Test;
+import searchhouse.estudante.Estudante;
 
 /**
  * RN05 — expiração da reserva de vaga.
@@ -20,7 +21,8 @@ class VagaExpiracaoTest {
     private Vaga vagaReservada() {
         Republica republica = new Republica("República Kalango", "Casa perto do ICEA", new BigDecimal("450.00"));
         Vaga vaga = new Vaga(republica, 1);
-        vaga.reservarPara(2L, RESERVADA_EM, PRAZO_48H.expiraEm(RESERVADA_EM));
+        Estudante estudante = new Estudante("Mariana Costa Oliveira", "(31) 98456-7890", false);
+        vaga.reservarPara(2L, RESERVADA_EM, PRAZO_48H.expiraEm(RESERVADA_EM, estudante));
         return vaga;
     }
 
