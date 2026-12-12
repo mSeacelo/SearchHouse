@@ -1,0 +1,60 @@
+# Release (Etapa 4, Passo 6): ao criar uma tag v* (por exemplo, v1.0), o pipeline
+# compila, roda todos os testes, gera os artefatos e publica a release no GitHub
+# com as notas de docs/notas-versao-<tag>.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Back-end — build, testes e cobertura
+        working-directory: backend
+        run: mvn -B verify
+
+      - name: Front-end — build
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Montar artefatos
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          mkdir -p dist
+          cp backend/target/searchhouse-*.jar "dist/searchhouse-backend-${TAG}.jar"
+          (cd frontend/dist && zip -qr "../../dist/searchhouse-frontend-${TAG}.zip" .)
+          (cd backend/target/site && zip -qr "../../../dist/cobertura-${TAG}.zip" jacoco)
+          zip -qr "dist/searchhouse-${TAG}-docker.zip" docker-compose.yml .env.example db backend frontend \
+            -x "backend/target/*" "frontend/node_modules/*" "frontend/dist/*"
+          ls -l dist
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          NOTAS="docs/notas-versao-${TAG}.md"
+          if [ ! -f "$NOTAS" ]; then echo "Faltam as notas da versão em $NOTAS"; exit 1; fi
+          gh release create "$TAG" dist/* --title "SearchHouse ${TAG}" --notes-file "$NOTAS"
